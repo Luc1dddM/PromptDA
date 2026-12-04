@@ -1,18 +1,19 @@
-# SACG working research paper
+# SACG manuscript — updated gate-network ablation (November 2026)
 
-This LaTeX manuscript was written against the code and committed evaluation outputs on branch Lamns_V4_SACG. Working method: SACG with a learned LiDAR-validity field and a gate regularizer, **without** the optional boundary-weighted loss.
+This is a working, venue-neutral LaTeX manuscript (IEEE Access is a tentative target, not the current official document class).
 
-The manuscript is a research draft, not a submission-ready paper. It does not claim new experiments, state of the art, calibrated uncertainty, PromptDA fine-tuning, or generalization of the selected variant to ScanNet++.
+Compile in `paper/` with:
 
-Contents:
-- main.tex: entrypoint, title and abstract.
-- sections/: Introduction, Related Work, Method, Experiments, Results, Discussion.
-- references.bib: verified academic references.
-- SOURCE_MAP.md: code and result provenance.
-- EXPERIMENTS_TODO.md: outstanding evidence before submission.
+```bash
+latexmk -pdf -interaction=nonstopmode -file-line-error main.tex
+```
 
-Compile from this directory with pdflatex main.tex, bibtex main, pdflatex main.tex, pdflatex main.tex. A generic article class is used until the target venue is selected.
+**Current central claim:** Under matched residual inputs and boundary-weighted training objectives, a learned spatial gate improves AbsRel over the same residual with `G=1` in all three ARKitScenes seed runs and all three paired ScanNet++ seed/subset runs. The mean relative AbsRel improvements against the ungated counterpart are 0.70% and 1.03%, respectively. Importantly, both gated and ungated variants in this *architectural ablation* have **gate regularization disabled** and retain **boundary-weighted supervision**.
 
-Current complete quantitative evidence for the selected no-boundary configuration is limited to ARKitScenes seed 10 with 5,599 validation frames. Three-seed ARKitScenes and ScanNet++ results belong to the earlier full-objective SACG configuration; the paper labels them accordingly. The model was chosen using validation results, so a new held-out scene-level evaluation is necessary.
+**Selected accuracy-focused configuration:** SACG-NoB removes the boundary loss (but retains gate regularization). It improves three-seed mean AbsRel over frozen PromptDA by 1.63% on ARKitScenes and 0.64% on the local ScanNet++ export. The constant-gate result above **does not isolate** gate contribution specifically under this selected loss and must not be used to imply it does.
 
-The full PromptDA backbone remains frozen for both SimpleRefiner and SACG. The simple CNN is **not** a fine-tuned PromptDA.
+**CNN comparisons:** The simple CNN has slightly better mean metrics than SACG-NoB on ARKitScenes across three seeds. ScanNet++ results are mixed and metric-dependent. The CNN uses a different feature interface, so the gate's causal effect should be attributed to the matched same-residual ablation, not the CNN comparison.
+
+The writing branch is `Lamns_V4_SACG` (uppercase V4). The up-to-date results and code are on `Lamns_v4_SACG` (lowercase v4), head `bc9b750b8eba8bdddf3bdd7c079029167961264c` when this revision was prepared. The paper cites stored evaluation JSON from the experiment branch without copying experiment files into the manuscript branch or rerunning the checkpoints.
+
+All results are validation results, not independent held-out test scores; ScanNet++ uses different 2,000-frame subsets for seeds 10/26/42. The manuscript still requires independent tests, mechanism-based spatial analysis, resource/latency measurement, and migration to an actual journal template before submission. See `SOURCE_MAP.md` and `EXPERIMENTS_TODO.md` for details.

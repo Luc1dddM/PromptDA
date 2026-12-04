@@ -1,36 +1,79 @@
-\section{Results}
-\subsection{ARKitScenes: selection of the main variant}
-\begin{table}[t]\centering
-\caption{Committed ARKitScenes validation, seed 10, identical 5,599 frames. Lower is better for all four metrics.}
-\label{tab:arkit}
-\resizebox{\linewidth}{!}{\begin{tabular}{lcccc}\toprule
-Method & AbsRel & L1 (m) & RMSE (m) & BoundaryAbsRel \\\midrule
-Frozen PromptDA & 0.011505 & 0.013479 & 0.031950 & 0.020598 \\
-Simple residual CNN & 0.011321 & 0.013257 & \textbf{0.031793} & \textbf{0.020335} \\
-SACG with boundary loss & 0.011358 & 0.013305 & 0.031846 & 0.020446 \\
-\textbf{SACG without boundary loss} & \textbf{0.011298} & \textbf{0.013227} & 0.031803 & 0.020382 \\\bottomrule
-\end{tabular}}\end{table}
-The selected no-boundary variant improves AbsRel by 1.79\% and L1 by 1.87\% over frozen PromptDA, with small additional improvements over the simple CNN. However, the CNN has lower RMSE and RGB-edge-based boundary error. Thus these are single-seed, metric-specific gains, not evidence of overall superiority.
-\subsection{Component ablations}
-\begin{table}[t]\centering\caption{ARKitScenes seed-10 SACG configurations; field ablations retain boundary loss.}\begin{tabular}{lccc}\toprule
-Variant & AbsRel & L1 (m) & BoundaryAbsRel \\\midrule
-Full SACG with boundary & 0.011358 & 0.013305 & 0.020446 \\
-No LiDAR gate field & 0.011396 & 0.013351 & 0.020497 \\
-Fixed LiDAR gate field & 0.011420 & 0.013385 & 0.020480 \\
-No boundary loss & \textbf{0.011298} & \textbf{0.013227} & \textbf{0.020382} \\\bottomrule
-\end{tabular}\end{table}
-The selected loss changes only the boundary term. The field ablations are instead comparisons under the earlier full loss and therefore do not isolate the field's necessity under the selected objective.
-\subsection{Existing multi-seed results belong to the earlier full objective}
-\begin{table}[t]\centering\caption{ARKitScenes results for SACG \emph{with boundary loss}, not the selected model.}\begin{tabular}{rccc}\toprule
-Seed & AbsRel & L1 (m) & RMSE (m) \\\midrule
-10 & 0.011358 & 0.013305 & 0.031846 \\
-26 & 0.011399 & 0.013365 & 0.031891 \\
-42 & 0.011376 & 0.013315 & 0.031876 \\\bottomrule
-\end{tabular}\end{table}
-\begin{table}[t]\centering\caption{ScanNet++ local-export results for full SACG \emph{with boundary loss}, 2,000 frames per seed; not the selected model.}\begin{tabular}{rcccc}\toprule
-Seed & Baseline AbsRel & Full SACG AbsRel & Baseline L1 & Full SACG L1 \\\midrule
-10 & 0.029730 & 0.029613 & 0.048934 & 0.048479 \\
-26 & 0.028579 & 0.028510 & 0.048643 & 0.048400 \\
-42 & 0.029356 & 0.029263 & 0.048766 & 0.048388 \\\bottomrule
-\end{tabular}\end{table}
-Stored full-objective models improve AbsRel and L1 against frozen PromptDA on each evaluated subset. The ScanNet++ subset varies by seed, and no committed cross-dataset result was found for selected no-boundary SACG. No new checkpoint validation, paired confidence intervals or held-out tests were executed for this draft.
+\section{Results and Analysis}
+\label{sec:results}
+All results below are aggregates of versioned repository evaluation artifacts, not newly rerun checkpoints. We report three seeds (10, 26, 42) for both datasets. The central architectural question is tested by comparing the same residual network with a learned gate against the constant-gate variant $G\equiv1$, trained from scratch under the same boundary-weighted objective and with gate regularization disabled. Separately, SACG-NoB is the accuracy-selected configuration; the plain CNN is a system-level reference with different input features.
+
+\subsection{Multi-Seed Accuracy of the Selected Refiner}
+Table~\ref{tab:main_results} gives three-seed mean validation metrics. ARKitScenes uses the same 5,599 evaluation frames for every run. ScanNet++ uses 2,000 frames per run; the frame subset changes with the seed, but all variants within each seed are evaluated on the same subset. Cross-seed means therefore describe the recorded configurations, not a clean estimate of variance from initialization alone.
+
+\begin{table*}[t]
+\caption{Three-seed mean validation results. Error metrics are lower-is-better; SSIM is higher-is-better. Boundary denotes RGB-edge-conditioned BoundaryAbsRel, not ground-truth depth-edge accuracy.}
+\label{tab:main_results}
+\centering\small
+\begin{tabular}{llccccc}
+\toprule
+Dataset & Method & AbsRel $\downarrow$ & L1 (m) $\downarrow$ & RMSE (m) $\downarrow$ & Boundary $\downarrow$ & SSIM $\uparrow$\\
+\midrule
+ARKitScenes & Frozen PromptDA & 0.011505 & 0.013479 & 0.031950 & 0.020598 & \textbf{0.992446}\\
+& Simple CNN & \textbf{0.011310} & \textbf{0.013242} & \textbf{0.031778} & \textbf{0.020330} & 0.992136\\
+& SACG-NoB (selected) & 0.011318 & 0.013259 & 0.031822 & 0.020392 & 0.992065\\
+\midrule
+ScanNet++ & Frozen PromptDA & 0.029222 & 0.048781 & 0.132182 & \textbf{0.052181} & \textbf{0.962640}\\
+& Simple CNN & 0.029066 & \textbf{0.048128} & \textbf{0.130082} & 0.052646 & \textbf{0.962675}\\
+& SACG-NoB (selected) & \textbf{0.029035} & 0.048235 & 0.131196 & 0.052222 & 0.962190\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+SACG-NoB reduces mean AbsRel relative to frozen PromptDA by approximately 1.63\% on ARKitScenes and 0.64\% on the local ScanNet++ export; mean L1 reductions are approximately 1.63\% and 1.12\%, respectively. These gains require downstream supervised adaptation and are not zero-shot improvements. The three-seed CNN results also correct a misleading impression from an earlier single-seed comparison: on ARKitScenes, the simple CNN now has slightly lower mean AbsRel and L1 and better RMSE, RGB-edge-conditioned error, and SSIM than SACG-NoB. On ScanNet++, SACG-NoB has marginally lower mean AbsRel and BoundaryAbsRel than the CNN, but the CNN has better mean L1, RMSE, and SSIM. We therefore do not claim general superiority over conventional CNN refinement.
+
+\subsection{Direct Evidence for the Learned Gate}
+Table~\ref{tab:gate_ablation} compares a trained gate with an otherwise unchanged residual network using $G\equiv1$. Both variants retain the boundary-weighted loss and set the auxiliary gate-loss coefficient to zero; this is a loss-matched architectural ablation, not a comparison with the selected SACG-NoB objective.
+
+\begin{table*}[t]
+\caption{Controlled gate-network ablation (three-seed mean; both rows use original boundary supervision and $\lambda_g=0$). The learned-gate rows retain the gate network but omit its auxiliary regularizer.}
+\label{tab:gate_ablation}
+\centering\small
+\begin{tabular}{llccccc}
+\toprule
+Dataset & Architecture & AbsRel $\downarrow$ & L1 (m) $\downarrow$ & RMSE (m) $\downarrow$ & Boundary $\downarrow$ & SSIM $\uparrow$\\
+\midrule
+ARKitScenes & $G\equiv1$ (no gate network) & 0.011430 & 0.013357 & 0.031887 & 0.020559 & 0.989689\\
+& Learned $G$, no gate loss & \textbf{0.011350} & \textbf{0.013297} & \textbf{0.031858} & \textbf{0.020419} & \textbf{0.992211}\\
+\midrule
+ScanNet++ & $G\equiv1$ (no gate network) & 0.029420 & 0.048759 & 0.131238 & 0.052881 & 0.961609\\
+& Learned $G$, no gate loss & \textbf{0.029118} & \textbf{0.048296} & \textbf{0.130922} & \textbf{0.052352} & \textbf{0.962243}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The learned gate reduces mean AbsRel by 0.70\% and L1 by 0.45\% relative to the ungated counterpart on ARKitScenes, and by 1.03\% and 0.95\%, respectively, on ScanNet++. The gated variant has lower AbsRel, L1, RMSE, and BoundaryAbsRel, and higher SSIM, in all six seed-matched comparisons across the two datasets. This is the strongest evidence for explicitly learned spatial modulation within the tested residual architecture. It does not establish which individual cue causes the gain or imply superiority over a separately designed CNN.
+
+\begin{table}[t]
+\caption{Seed-level AbsRel in the matched gate-network ablation; lower is better. Within each row the evaluation frames are identical.}
+\label{tab:gate_seeds}
+\centering\small
+\begin{tabular}{llcc}
+\toprule
+Dataset & Seed & $G\equiv1$ & Learned $G$\\
+\midrule
+ARKitScenes & 10 & 0.011402 & \textbf{0.011346}\\
+& 26 & 0.011376 & \textbf{0.011361}\\
+& 42 & 0.011511 & \textbf{0.011342}\\
+\midrule
+ScanNet++ & 10 & 0.029919 & \textbf{0.029563}\\
+& 26 & 0.028796 & \textbf{0.028534}\\
+& 42 & 0.029546 & \textbf{0.029259}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Loss-Ablation and LiDAR-Field Findings}
+The selected SACG-NoB omits the exponentially RGB-edge-weighted boundary term but retains the gradient-consistency cue in its gate and delayed gate regularization. Over the three seeds, ARKitScenes full-objective SACG has mean AbsRel 0.011378 and L1 0.013328, compared with 0.011318 and 0.013259 for SACG-NoB. On ScanNet++, full-objective mean AbsRel and L1 are 0.029128 and 0.048422, compared with 0.029035 and 0.048235 for SACG-NoB. This identifies an empirically useful objective choice, but does not demonstrate that geometric boundaries are unnecessary.
+
+Under the original full-boundary objective, replacing the learned LiDAR-validity field with a fixed field or zeros worsens mean AbsRel on ARKitScenes (learned full SACG: 0.011378; fixed: 0.011397; field removed: 0.011403) and ScanNet++ (learned full SACG: 0.029128; fixed: 0.029195; field removed: 0.029205). Because these field ablations were not conducted under the selected no-boundary objective, their outcome cannot be attributed to the selected configuration. The no-LiDAR-field ablation removes this field from the gate only: frozen PromptDA still consumes the metric LiDAR prompt.
+
+\subsection{Interpreting Boundary and Structural Metrics}
+The gate-network ablation improves RGB-edge-conditioned BoundaryAbsRel, but this statistic uses an RGB Sobel edge mask rather than verified ground-truth depth discontinuities. On ScanNet++, SACG-NoB's mean BoundaryAbsRel (0.052222) remains slightly higher than frozen PromptDA's (0.052181), even though it is lower than the CNN's (0.052646). The frozen baseline also has the highest mean auxiliary SSIM on ARKitScenes. Consequently, neither the new gate ablation nor the selected refiner results establish geometric boundary preservation or a general increase in structural fidelity.
+
+\subsection{Attribution and Generalization Limits}
+The matched $G\equiv1$ comparison provides evidence for the gate under a shared boundary-weighted objective. It does not isolate the validity field, gradient agreement, and coarse-depth cues individually, or show that the selected SACG-NoB objective has the same gate-specific advantage under its own loss. Validation was used to select objectives and checkpoints. ScanNet++ training/data-selection seeds co-vary, so the three results are not a pure initialization-variance experiment. We have not computed scene-bootstrap confidence intervals, reported independent held-out test results, or measured deployment costs. The supported claim is a consistent benefit of the learned spatial gate in a controlled residual-architecture comparison, while the best overall refiner remains metric- and dataset-dependent.
