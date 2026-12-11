@@ -1,19 +1,42 @@
 \section{Reproducibility and Evidence Ledger}
-This appendix identifies the evaluation sources for all claims. They are stored experiment outputs from the latest \texttt{Lamns\_v4\_SACG} experiment branch (lowercase v4); the writing branch is \texttt{Lamns\_V4\_SACG} (uppercase V4). No checkpoints were rerun when preparing this revised manuscript.
+This appendix identifies the evaluation sources for all claims. They are stored experiment outputs from the \texttt{Lamns\_v4\_SACG} experiment branch (lowercase v4); the writing branch is \texttt{Lamns\_V4\_SACG} (uppercase V4). No checkpoints were rerun when preparing this revised manuscript.
 
 \subsection{Implementation and Training}
-The gated module and constant-gate intervention are in \texttt{promptda/sacg.py}; training and evaluation flags are in \texttt{training/train\_sacg.py} and \texttt{compare\_inference.py}. The implementation computes $G\equiv1$ with \texttt{ablate\_gate=True}, without constructing a gate network. The no-gate-loss condition instead leaves the learned gate network intact and sets \texttt{gate\_weight=0.0}. Both matching gate-ablation conditions use the original boundary loss. Specific experiment scripts are \texttt{scripts/run\_arkitscenes\_no\_gate\_network\_explicit.sh} and \texttt{scripts/run\_scannetpp\_no\_gate\_network\_explicit.sh}.
+The gated module and constant-gate intervention are in \texttt{promptda/sacg.py}; training and evaluation flags are in \texttt{training/train\_sacg.py} and \texttt{compare\_inference.py}. The implementation computes $G\equiv1$ with \texttt{ablate\_gate=True}, without constructing a gate network. The no-gate-loss condition instead leaves the learned gate network intact and sets \texttt{gate\_weight=0.0}. The proposed method and its constant-gate control both use boundary weight 0.5 and gate weight zero. The explicit launch scripts are listed in \path{paper/SOURCE_MAP.md}.
 
 \subsection{Recorded Comparison Artifacts}
-For each seed $s\in\{10,26,42\}$, the selected model is recorded in:
+For each seed $s\in\{10,26,42\}$, the proposed model is stored in the following directories (replace \texttt{SEED} with the seed value):
 \begin{itemize}
-\item \texttt{results/sacg\_arkitscenes\_ablation\_no\_boundary\_fair\_v1\_seed\_$s$/comparison\_results.json};
-\item \texttt{results/sacg\_scannetpp\_ablation\_no\_boundary\_fair\_v1\_seed\_$s$/comparison\_results.json}.
+\item \path{results/sacg_arkitscenes_ablation_no_gate_fair_v1_seed_SEED/}
+\item \path{results/sacg_scannetpp_ablation_no_gate_fair_v1_seed_SEED/}
 \end{itemize}
-The learned-gate no-gate-loss control uses the corresponding paths with \texttt{no\_gate} instead of \texttt{no\_boundary}; the constant-gate ablation uses \texttt{no\_gate\_network}. Simple CNN results are in \texttt{results/simple\_refiner\_arkitscenes\_fair\_v1\_seed\_$s$/} and \texttt{results/simple\_refiner\_scannetpp\_20k\_fair\_v1\_seed\_$s$/}. Earlier full-objective results reside in \texttt{results/arkit\_sacg\_all\_fair\_v1\_seed\_$s$\_learnable/} and \texttt{results/scannetpp\_20k\_fair\_v1\_seed\_$s$\_learnable/}. LiDAR-field ablations use \texttt{fixed\_lidar} and \texttt{no\_lidar} in the corresponding folder names.
+Each directory contains \path{comparison_results.json}, \path{eval_manifest.json}, and per-frame metrics. The constant-gate, earlier no-boundary, fixed-field and removed-field variants replace \path{no_gate} in the directory name with \path{no_gate_network}, \path{no_boundary}, \path{fixed_lidar} and \path{no_lidar}, respectively. The original full-objective paths, together with the precise source revision, are documented in \path{paper/SOURCE_MAP.md}.
 
 \subsection{Evaluation Manifests and Statistical Scope}
 All ARKitScenes models share the 5,599-frame evaluation manifest with SHA-256 prefix \texttt{5b8a182fd4fba0d}. The ScanNet++ 2,000-frame manifests differ among seeds: seed 10 begins \texttt{0a655fd15dca1b0e9}, seed 26 begins \texttt{52f5580059c09c17}, and seed 42 begins \texttt{d330b4b2d6661b5e}. Models compared within each seed use the same frames. Tables report the unweighted mean of three run-level aggregates, themselves computed as means of per-image metrics; they are not a pooled all-frame estimate or a scene-bootstrap confidence interval.
 
-\subsection{Outstanding Verification}
-Before final submission we recommend: (i) fixed evaluation and training subsets across all ScanNet++ training seeds; (ii) a gate-versus-constant-gate ablation under the \emph{selected} no-boundary objective; (iii) gate-input, DPT-feature, and validity-field factorial ablations; (iv) a final scene-held-out test and scene-bootstrap intervals; (v) geometry-derived boundary quality and spatial error-stratification analyses; and (vi) training/inference resource measurements. Such experiments may change the conclusions and are not asserted as completed here.
+\subsection{Earlier Objective and LiDAR-Field Experiments}
+\label{app:legacy}
+Table~\ref{tab:legacy_ablation} preserves the earlier experiments in which the gate penalty was active after step 5,000. The no-boundary variant disables only boundary supervision; the remaining rows retain it. These comparisons are valid within their original objective and are not loss-matched ablations of the proposed no-gate-regularization configuration. In particular, the no-field variant does not remove LiDAR prompts from frozen PromptDA. We observe lower mean AbsRel and L1 when the boundary term is removed under this older objective, and lower mean AbsRel and L1 for the original learned field versus its fixed and removed alternatives. The boundary-off/zero-gate-loss combination and independent gradient-cue ablation were not evaluated.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Additional validation experiments under nonzero gate regularization. These are historical comparisons, not ablations of the proposed objective.}
+\label{tab:legacy_ablation}
+\begin{tabular}{llccccc}
+\toprule
+Dataset & Variant & AbsRel $\downarrow$ & L1 (m) $\downarrow$ & RMSE (m) $\downarrow$ & Boundary $\downarrow$ & SSIM $\uparrow$\\
+\midrule
+ARKitScenes & Original (with gate loss) & 0.011378 & 0.013328 & 0.031871 & 0.020472 & 0.992193\\
+& No boundary & 0.011318 & 0.013259 & 0.031822 & 0.020392 & 0.992065\\
+& Fixed LiDAR field & 0.011397 & 0.013355 & 0.031920 & 0.020476 & 0.992191\\
+& No LiDAR field & 0.011403 & 0.013359 & 0.031921 & 0.020500 & 0.992208\\
+\midrule
+ScanNet++ & Original (with gate loss) & 0.029128 & 0.048422 & 0.131349 & 0.052177 & 0.962475\\
+& No boundary & 0.029035 & 0.048235 & 0.131196 & 0.052222 & 0.962190\\
+& Fixed LiDAR field & 0.029195 & 0.048565 & 0.131490 & 0.052311 & 0.962524\\
+& No LiDAR field & 0.029205 & 0.048582 & 0.131509 & 0.052332 & 0.962471\\
+\bottomrule
+\end{tabular}
+\end{table}
+
