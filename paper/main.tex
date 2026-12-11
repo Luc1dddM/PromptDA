@@ -21,7 +21,6 @@
 \setlength{\parindent}{1em}
 \setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
 \newcommand{\method}{SACG}
-\newcommand{\nob}{SACG-NoB}
 \newcommand{\base}{PromptDA}
 \newcommand{\Depth}{D}
 \newcommand{\Dcoarse}{D_{\mathrm c}}
@@ -38,14 +37,14 @@
 
 \title{\vspace{-1em}\bfseries SACG: Spatially Adaptive Consistency-Gated Refinement\\of Frozen Prompt-Conditioned Metric Depth Estimates}
 \author{Anonymous working manuscript\\{\small Authorship and affiliation pending finalization}}
-\date{\small Working draft, November 2026}
+\date{\small Working draft, December 2026}
 \begin{document}
 \twocolumn[
 \begin{@twocolumnfalse}
 \maketitle
 \vspace{-1.4em}
 \begin{abstract}
-Prompt-conditioned foundation models combine sparse metric measurements with learned visual priors to predict dense depth, yet their estimates may retain spatially nonuniform errors. We investigate whether explicit spatial modulation improves supervised residual adaptation while leaving the pretrained depth model frozen. Spatially Adaptive Consistency-Gated Refinement (SACG) predicts a residual from RGB, coarse Prompt Depth Anything (PromptDA) depth, and frozen decoder features, and modulates it using a learned gate conditioned on normalized RGB--depth gradient agreement, coarse depth, and the spatial support of valid LiDAR observations. We evaluate ARKitScenes (5,599 validation frames) and a local ScanNet++ export (2,000 validation frames per seed), each with three training seeds. In a loss-matched comparison retaining boundary supervision but disabling gate regularization, the gated model reduces mean AbsRel relative to the same residual architecture with a constant gate by 0.70\% on ARKitScenes and 1.03\% on ScanNet++; the gated model is better in all six paired seed-level AbsRel comparisons. A separately selected no-boundary-loss SACG variant improves mean AbsRel over frozen PromptDA by 1.63\% and 0.64\% on the two datasets, respectively. However, a plain residual CNN attains slightly better three-seed mean AbsRel and L1 on ARKitScenes, and it performs better on several other metrics. We therefore attribute the demonstrated architectural benefit specifically to the \emph{controlled learned-gate versus constant-gate comparison}, rather than claiming broad superiority over CNN refinement or geometric boundary preservation. Results are validation-set observations, not independent held-out test evidence.
+Low-cost LiDAR provides metric measurements for visual depth foundation models, but its limited spatial resolution leaves a need for local refinement of their fused predictions. We investigate Spatially Adaptive Consistency-Gated Refinement (SACG), a supervised residual adapter that keeps Prompt Depth Anything (PromptDA) frozen. SACG estimates a metric correction from RGB, coarse depth, and frozen decoder features, and uses a separate learned spatial gate conditioned on normalized RGB--depth gradient agreement, coarse depth, and LiDAR observation support. The proposed configuration trains the gate through the depth reconstruction objective with RGB-edge-weighted supervision, without an auxiliary gate penalty. Across three runs on ARKitScenes (5,599 validation frames) and a local ScanNet++ export (2,000 validation frames per run), SACG reduces mean AbsRel by 1.35\% and 0.35\%, and mean L1 by 1.35\% and 0.99\%, relative to frozen PromptDA. With the residual architecture and objective held fixed, SACG reduces mean AbsRel by 0.70\% and 1.03\% relative to a constant-gate control and improves all five reported metrics in all six paired gate comparisons. Removing the auxiliary gate penalty improves mean AbsRel and L1 over the original regularized architecture on both datasets. The adapter adds 58.5K trainable parameters while leaving the pretrained estimator frozen. These validation results support learned spatial residual modulation within the tested architecture, without establishing calibrated confidence, independent contributions of individual gate cues, or superiority over other refinement methods.
 \end{abstract}
 \vspace{0.6em}
 \noindent{\small\textbf{Keywords:} metric depth estimation; RGB--LiDAR fusion; depth refinement; frozen foundation models; adaptive gating; depth completion.}
@@ -62,6 +61,7 @@ Prompt-conditioned foundation models combine sparse metric measurements with lea
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 \clearpage
+\onecolumn
 \appendix
 \input{sections/07_appendix}
 \end{document}

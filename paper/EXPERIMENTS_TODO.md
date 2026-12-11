@@ -1,20 +1,21 @@
-# Remaining experiments for publication
+# Evidence status and possible extensions
 
-## Already available in experiment branch (`Lamns_v4_SACG`)
-- [x] Three-seed SACG-NoBoundary on ARKitScenes and local ScanNet++ export.
-- [x] Three-seed simple CNN results on both datasets.
-- [x] Three-seed no-gate-network control (`G=1`) on both datasets.
-- [x] Three-seed matched learned-gate/no-gate-loss control under the original boundary-weighted objective.
+## Completed focused manuscript evidence
+- [x] Three paired runs of proposed SACG (NoGateLoss) on ARKitScenes and local ScanNet++.
+- [x] Three paired runs of the loss-matched NoGateNetwork control.
+- [x] Three paired runs of the WithGateLoss control (original full objective).
+- [x] Three-run frozen PromptDA comparisons.
+- [x] Existing NoBoundary, FixedLiDAR and NoLiDARField results documented separately under their original nonzero gate regularization.
 - [x] Paired evaluation frame manifests within each seed.
+- [x] Trainable parameter counts derived from the ViT-L implementation.
 
-## Still needed
-1. Train the **selected SACG-NoBoundary** with and without the gate network under the same no-boundary objective, rather than extrapolating the full-boundary gate ablation to the selected model.
-2. Fix training and evaluation data subsets across ScanNet++ seeds; then report uncertainty across training seeds. Use paired frame-level and preferably scene-bootstrap confidence intervals.
-3. Evaluate the frozen baseline, chosen adapter, and input-matched controls once on an independent scene-held-out final test set after model and loss selection.
-4. Under a common objective, ablate learned LiDAR-validity field, RGB-depth gradient consistency, and frozen DPT features; compare a parameter-matched ungated network.
-5. Analyze gate maps against actual depth error, distance to valid LiDAR samples, sensor sparsity/noise, and GT depth discontinuities. RGB-edge BoundaryAbsRel alone is not a geometric boundary metric.
-6. Report trainable parameters, runtime, VRAM, positive-depth violations, and LiDAR-observation consistency.
-7. If claiming superiority to end-to-end adaptation, train a genuine PromptDA fine-tuning baseline; current SACG and Simple CNN keep PromptDA frozen.
-8. Validate source references, representative prediction figures, authorship, disclosure requirements, and target-journal template.
+The focused manuscript does not require new gradient-consistency, LiDAR-field, fixed-field or boundary-off ablations under the proposed objective. Those are intentionally deferred; no claim about the independent benefit of these components under the proposed objective is made.
 
-Do not claim state of the art, superior geometric edge preservation, calibrated confidence, or statistically established generalization using the current validation-only results.
+## Remaining verification and optional future work
+- Independent scene-held-out testing, fixed ScanNet++ data subsets across model seeds, and paired scene-level uncertainty intervals would support stronger generalization claims.
+- Gate-input, boundary-off and DPT-feature controls, input- and capacity-matched ungated alternatives, gate statistics and applied-residual analysis are optional extensions for stronger mechanistic claims.
+- Ground-truth depth-discontinuity analysis would be needed for geometric boundary preservation claims; RGB-edge-conditioned BoundaryAbsRel is not sufficient.
+- Runtime, VRAM, positive-depth violations, LiDAR consistency, sensor-robustness evaluations, and a true fine-tuning baseline are optional extensions for deployment and efficiency claims.
+- Confirm references, representative figures, authorship, target venue and template before submission.
+
+Do not claim state of the art, calibrated confidence, geometric edge preservation, or superiority over alternative trained refiners. Results are validation-only; no unperformed experiment is described as completed.

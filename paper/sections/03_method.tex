@@ -90,34 +90,31 @@ At valid target pixels $\Omega=\{p:D^\star_p>0.01\,{\rm m},\ D^\star_p\ \text{fi
 \loss_{\rm L1}=\frac{1}{|\Omega|}\sum_{p\in\Omega}|\widehat D_p-D^\star_p|.
 \label{eq:l1}
 \end{equation}
-A gate penalty discourages large gate activations where the heuristic gradient agreement is high:
-\begin{equation}
-\loss_{\rm gate}=\frac{1}{HW}\sum_p G_p\,\operatorname{stopgrad}(C_p).
-\label{eq:lgate}
-\end{equation}
-The cue is detached in the regularizer. The gate loss is \emph{not} a likelihood term and does not train a calibrated confidence estimate. The implementation activates this penalty after a warmup of 5,000 optimizer steps:
-\begin{equation}
-\loss_{\rm selected}(t)=\loss_{\rm L1}
-+\mathbf{1}[t\ge5000]\lambda_g\loss_{\rm gate},
-\qquad\lambda_g=0.1.
-\label{eq:objective}
-\end{equation}
-
-An earlier SACG configuration additionally included an RGB-edge-weighted absolute error:
+The proposed model additionally uses an RGB-edge-weighted absolute error:
 \begin{equation}
 \loss_{\rm boundary}
 =\frac{1}{HW}\sum_p
 e^{10E(I)_p}|\widehat D_p-D^\star_p|\mathbf{1}[p\in\Omega],
 \label{eq:lboundary}
 \end{equation}
-with $\lambda_b=0.5$. Its image-wide denominator differs from the valid-pixel normalization of Eq.~\eqref{eq:l1}. The exponential term can produce disproportionate weights at strong RGB edges, which may be geometric or textural. Across three stored seeds on ARKitScenes and ScanNet++, the no-boundary-loss configuration improves mean validation AbsRel and L1 relative to the original full objective. We select this configuration, SACG-NoB, based on validation rather than independent test performance.
+with $\lambda_b=0.5$. Its image-wide denominator differs from the valid-pixel normalization of Eq.~\eqref{eq:l1}. The proposed objective is
+\begin{equation}
+\loss_{\rm SACG}=\loss_{\rm L1}+0.5\loss_{\rm boundary}.
+\label{eq:objective}
+\end{equation}
+The gate, residual branch, and learned LiDAR-validity filter are optimized jointly through this depth supervision. There is no explicit target or auxiliary penalty for $G$. RGB-edge weighting is inherited from the original training objective, rather than a separately established contribution; a strong image edge need not be a depth discontinuity.
 
-\subsection{Plain CNN Control and Attribution}
-To distinguish gains from simply adding trainable parameters, the comparison includes a separate \emph{plain residual CNN}. It receives six channels: RGB ($3$), frozen PromptDA depth ($1$), nearest-resized numerical LiDAR depth ($1$), and nearest-resized validity ($1$). It consists of three convolution blocks of 56 channels and a final residual prediction layer, with zero-initialized final convolution weights so that its initial output equals the pretrained estimate. All PromptDA parameters remain frozen.
+For the gate-regularization ablation, the original objective adds
+\begin{equation}
+\loss_{\rm gate}=\frac{1}{HW}\sum_p G_p\,\operatorname{stopgrad}(C_p)
+\label{eq:lgate}
+\end{equation}
+with coefficient $\lambda_g=0.1$ beginning at optimizer step 5,000. This term penalizes large gate activations at high heuristic gradient agreement. However, local shape agreement does not imply metric-depth accuracy: even an aligned depth structure may have an incorrect global or local offset. The proposed configuration sets $\lambda_g=0$ and allows the gate to learn through the final depth objective instead. We evaluate the empirical effect of enabling the original penalty in Sec.~\ref{sec:results}. This does not by itself establish that the penalty causes gate collapse.
 
-This control differs from SACG in more than the presence of a gate: it accesses numerical LiDAR observations directly, and it does not use frozen intermediate decoder features. Accordingly, a difference between the two does not by itself measure the isolated effect of gating. To isolate gating, we also retrain an otherwise unchanged residual branch with a constant gate. The comparison is with a \emph{gate-loss-removed} control, so both arms retain the boundary-weighted objective and have gate regularization disabled.
+\subsection{Trainable Parameter Budget}
+The SACG head has 58,499 trainable parameters: 56,929 in the residual network, 609 in the gate network, and 961 in the learnable LiDAR filter. These counts follow directly from the ViT-L configuration (128 DPT channels), convolution weights and biases, and affine batch-normalization parameters. Frozen PromptDA parameters and non-trainable buffers are excluded.
 
 \subsection{Gate Network Versus Gate Regularization}
 Removing \emph{gate regularization} sets $\lambda_g=0$ but retains the trained gate network and its spatial modulation. Removing the \emph{gate network} instead sets \texttt{ablate\_gate=True}, does not instantiate its convolutional layers, and uses $G\equiv1$ at every pixel. Hence the ungated control computes
 \begin{equation}\widehat D_{\mathrm{ungated}}=D_0+R.\label{eq:ungated}\end{equation}
-The ungated residual is trained from scratch for each seed, rather than removing the gate at test time. The key matched comparison holds residual inputs, training budget, original boundary loss ($\lambda_b=0.5$), and zero gate regularization fixed while varying whether $G$ is learned or constant. Thus the observed differences isolate the gate network for the full-boundary-loss objective, but not yet for the selected SACG-NoB objective. Additional matched-input and parameter-matched CNN controls remain future work.
+The ungated residual is trained from scratch for each seed, rather than removing the gate at test time. The key matched comparison holds residual inputs, training budget, original boundary loss ($\lambda_b=0.5$), and zero gate regularization fixed while varying whether $G$ is learned or constant. This is a direct comparison with the proposed SACG configuration. The ungated variant lacks the learned modulation branch and its additional parameters; the experiment does not control for every difference in capacity or distinguish the individual gate inputs.

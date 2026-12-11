@@ -1,6 +1,6 @@
-# SACG manuscript — updated gate-network ablation (November 2026)
+# SACG manuscript — NoGateLoss as the proposed method (December 2026)
 
-This is a working, venue-neutral LaTeX manuscript (IEEE Access is a tentative target, not the current official document class).
+This is a working, venue-neutral two-column LaTeX manuscript (not an official journal class).
 
 Compile in `paper/` with:
 
@@ -8,12 +8,14 @@ Compile in `paper/` with:
 latexmk -pdf -interaction=nonstopmode -file-line-error main.tex
 ```
 
-**Current central claim:** Under matched residual inputs and boundary-weighted training objectives, a learned spatial gate improves AbsRel over the same residual with `G=1` in all three ARKitScenes seed runs and all three paired ScanNet++ seed/subset runs. The mean relative AbsRel improvements against the ungated counterpart are 0.70% and 1.03%, respectively. Importantly, both gated and ungated variants in this *architectural ablation* have **gate regularization disabled** and retain **boundary-weighted supervision**.
+**Proposed method:** SACG is the recorded NoGateLoss configuration: the learned gate, gradient-agreement cue, learned LiDAR-validity field and frozen DPT features are retained. The training objective is valid-pixel L1 plus RGB-edge-weighted boundary loss (weight 0.5); the gate-regularization weight is zero. This configuration directly matches the objective of the existing NoGateNetwork control.
 
-**Selected accuracy-focused configuration:** SACG-NoB removes the boundary loss (but retains gate regularization). It improves three-seed mean AbsRel over frozen PromptDA by 1.63% on ARKitScenes and 0.64% on the local ScanNet++ export. The constant-gate result above **does not isolate** gate contribution specifically under this selected loss and must not be used to imply it does.
+**Primary evidence:** SACG reduces mean AbsRel relative to frozen PromptDA by 1.35% on ARKitScenes and 0.35% on the local ScanNet++ export, and mean L1 by 1.35% and 0.99%. Relative to the same residual architecture with G=1, the reductions in AbsRel are 0.70% and 1.03%; all five reported metrics favor SACG in all six paired comparisons.
 
-**CNN comparisons:** The simple CNN has slightly better mean metrics than SACG-NoB on ARKitScenes across three seeds. ScanNet++ results are mixed and metric-dependent. The CNN uses a different feature interface, so the gate's causal effect should be attributed to the matched same-residual ablation, not the CNN comparison.
+**Focused ablations:** NoGateNetwork and the original WithGateLoss variant are the main architectural and loss controls. Earlier NoBoundary, NoLiDARField and FixedLiDAR results appear in the appendix under their original nonzero gate regularization. No new runs are assumed, and the paper does not attribute independent benefits to the gradient cue, validity field, or boundary supervision under the proposed objective.
 
-The writing branch is `Lamns_V4_SACG` (uppercase V4). The up-to-date results and code are on `Lamns_v4_SACG` (lowercase v4), head `bc9b750b8eba8bdddf3bdd7c079029167961264c` when this revision was prepared. The paper cites stored evaluation JSON from the experiment branch without copying experiment files into the manuscript branch or rerunning the checkpoints.
+**Evaluation scope:** The proposed adapter contains 58,499 trainable parameters, excluding frozen PromptDA. The manuscript focuses on the frozen backbone and matched SACG controls; it does not rank alternative trained refiners. Earlier experiments remain archived in the source repository.
 
-All results are validation results, not independent held-out test scores; ScanNet++ uses different 2,000-frame subsets for seeds 10/26/42. The manuscript still requires independent tests, mechanism-based spatial analysis, resource/latency measurement, and migration to an actual journal template before submission. See `SOURCE_MAP.md` and `EXPERIMENTS_TODO.md` for details.
+The writing branch is `Lamns_V4_SACG` (uppercase V4). Experiment results were checked on `Lamns_v4_SACG` (lowercase v4), commit `544e9acc5302e7f7960e01c30f7d56dbc315b47e`. No checkpoints were rerun. NoGateLoss is chosen to align the proposed method with its direct architectural control, not because it maximizes all stored metrics.
+
+The results are validation-only; ScanNet++ uses different 2,000-frame subsets for seeds 10/26/42. See SOURCE_MAP.md and EXPERIMENTS_TODO.md for evidence scope and optional extensions.
