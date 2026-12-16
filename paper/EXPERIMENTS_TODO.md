@@ -1,9 +1,21 @@
-# Outstanding paper experiments
-1. Train the selected no-boundary SACG with seeds 10, 26, 42 and a fixed train/eval data subset seed. Evaluate on identical frames and report mean +/- standard deviation.
-2. Retrain the simple CNN on exactly matched frames, seeds and budget; calculate paired frame-level and preferably scene-bootstrap confidence intervals.
-3. Run selected no-boundary SACG on ScanNet++ using fixed subsets, rather than attributing existing full-objective results to it.
-4. Under the selected objective: ablate gate by replacing it with 1; ablate gate loss; learned LiDAR validity field; gradient consistency; DPT features.
-5. Add an independent scene-held-out test set after all decisions are frozen; avoid treating model-selection validation metrics as final generalization evidence.
-6. Quantify model complexity, runtime, memory, observed LiDAR consistency, positivity violations and geometry-based depth edge quality.
-7. If required for a publication claim, train a genuine PromptDA fine-tuning baseline with explicitly identified trainable weights. Neither the current SimpleRefiner nor SACG fine-tunes PromptDA.
-8. Finalize actual prediction figures, authorship, target venue style and external reference checking.
+# Evidence status and possible extensions
+
+## Completed focused manuscript evidence
+- [x] Three paired runs of proposed SACG (NoGateLoss) on ARKitScenes and local ScanNet++.
+- [x] Three paired runs of the loss-matched NoGateNetwork control.
+- [x] Three paired runs of the WithGateLoss control (original full objective).
+- [x] Three-run frozen PromptDA comparisons.
+- [x] Existing NoBoundary, FixedLiDAR and NoLiDARField results documented separately under their original nonzero gate regularization.
+- [x] Paired evaluation frame manifests within each seed.
+- [x] Trainable parameter counts derived from the ViT-L implementation.
+
+The focused manuscript does not require new gradient-consistency, LiDAR-field, fixed-field or boundary-off ablations under the proposed objective. Those are intentionally deferred; no claim about the independent benefit of these components under the proposed objective is made.
+
+## Remaining verification and optional future work
+- Independent scene-held-out testing, fixed ScanNet++ data subsets across model seeds, and paired scene-level uncertainty intervals would support stronger generalization claims.
+- Gate-input, boundary-off and DPT-feature controls, input- and capacity-matched ungated alternatives, gate statistics and applied-residual analysis are optional extensions for stronger mechanistic claims.
+- Ground-truth depth-discontinuity analysis would be needed for geometric boundary preservation claims; RGB-edge-conditioned BoundaryAbsRel is not sufficient.
+- Runtime, VRAM, positive-depth violations, LiDAR consistency, sensor-robustness evaluations, and a true fine-tuning baseline are optional extensions for deployment and efficiency claims.
+- Confirm references, representative figures, authorship, target venue and template before submission.
+
+Do not claim state of the art, calibrated confidence, geometric edge preservation, or superiority over alternative trained refiners. Results are validation-only; no unperformed experiment is described as completed.
