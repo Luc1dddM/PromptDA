@@ -39,6 +39,7 @@ from dataset.sacg_data import add_dataset_args, resolve_dataset_args, build_data
 from dataset import dataset_keys
 from dataset.experiment import save_manifest
 from promptda.sacg import PromptDASACG, PromptDASimpleRefiner, SACGLoss
+from promptda.sacg_v2 import PromptDASACGv2, SACGv2Loss
 from promptda.utils.logger import Log
 from training.metrics import aggregate_metrics, compute_depth_metrics
 from training.visualization import plot_sacg_comparison
@@ -73,7 +74,22 @@ def parse_args():
         help="Local PromptDA checkpoint path or HF repo id. Defaults to official PromptDA checkpoint for --encoder.",
     )
     p.add_argument("--resume", type=str, default=None)
-    p.add_argument("--refiner", choices=["sacg", "simple"], default="sacg")
+    p.add_argument("--refiner", choices=["sacg", "simple", "sacgv2"], default="sacg")
+    p.add_argument("--v2_width", type=int, default=32)
+    p.add_argument("--v2_norm", choices=["group", "batch"], default="group")
+    p.add_argument("--v2_features", type=str2bool, default=True)
+    p.add_argument("--v2_projection", type=str2bool, default=True)
+    p.add_argument("--v2_residual_input", type=str2bool, default=True)
+    p.add_argument("--v2_raw_sparse", type=str2bool, default=False)
+    p.add_argument("--v2_multiscale", type=str2bool, default=True)
+    p.add_argument("--v2_gated", type=str2bool, default=True)
+    p.add_argument("--v2_correction", choices=["additive", "log"], default="additive")
+    p.add_argument("--v2_correction_bound", type=float, default=1.0)
+    p.add_argument("--v2_residual_clip", type=float, default=2.0)
+    p.add_argument("--v2_max_depth", type=float, default=20.0)
+    p.add_argument("--v2_grad_weight", type=float, default=0.1)
+    p.add_argument("--v2_rel_weight", type=float, default=0.0)
+    p.add_argument("--v2_residual_weight", type=float, default=0.0)
     p.add_argument("--simple_hidden_channels", type=int, default=56)
     p.add_argument("--learnable_lidar", type=str2bool, default=False)
     p.add_argument("--ablate_lidar", type=str2bool, default=False)
@@ -197,7 +213,15 @@ def freeze_check(model: nn.Module, refiner_name: str):
 
 
 def build_model(args, device: torch.device) -> nn.Module:
-    if args.refiner == "simple":
+    if args.refiner == "sacgv2":
+        model = PromptDASACGv2.from_pretrained(
+            encoder=args.encoder, promptda_ckpt=args.promptda_ckpt, dpt_variant=args.dpt_variant,
+            width=args.v2_width, norm=args.v2_norm, use_features=args.v2_features,
+            feature_projection=args.v2_projection, use_residual=args.v2_residual_input,
+            raw_sparse=args.v2_raw_sparse, multiscale=args.v2_multiscale, gated=args.v2_gated,
+            correction=args.v2_correction, correction_bound=args.v2_correction_bound,
+            residual_clip=args.v2_residual_clip, max_depth=args.v2_max_depth).to(device)
+    elif args.refiner == "simple":
         model = PromptDASimpleRefiner.from_pretrained(
             encoder=args.encoder,
             promptda_ckpt=args.promptda_ckpt,
@@ -404,7 +428,9 @@ def main():
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    if args.refiner == "simple":
+    if args.refiner == "sacgv2":
+        checkpoint_name = f"{args.run_name}_{args.encoder}_{args.dpt_variant}_{args.seed}_sacgv2"
+    elif args.refiner == "simple":
         checkpoint_name = f"{args.run_name}_{args.encoder}_{args.dpt_variant}_{args.seed}_simple"
     else:
         sacg_variant = (
@@ -430,7 +456,7 @@ def main():
     val_loader = build_val_loader(args)
     save_manifest(val_loader.dataset, ckpt_dir / "val_manifest.json")
     model = build_model(args, device)
-    loss_fn = SACGLoss(
+    loss_fn = SACGv2Loss(grad_weight=args.v2_grad_weight, rel_weight=args.v2_rel_weight, residual_weight=args.v2_residual_weight) if args.refiner == "sacgv2" else SACGLoss(
         boundary_weight=args.boundary_weight,
         gate_weight=args.gate_weight,
         gate_warmup_epoch=args.gate_warmup_step,
@@ -490,7 +516,7 @@ def main():
     train_loader = build_train_loader(args, start_step)
     save_manifest(train_loader.dataset, ckpt_dir / "train_manifest.json")
     recent_losses = []
-    recent_info = {"L_main": [], "L_boundary": [], "L_gate": []}
+    recent_info = {key: [] for key in (["L_main", "L_grad", "L_rel", "L_residual"] if args.refiner == "sacgv2" else ["L_main", "L_boundary", "L_gate"])}
     start_time = time.time()
     duration = 0.0
     step = start_step + 1
@@ -532,14 +558,14 @@ def main():
                 if values
             }
             recent_losses = []
-            recent_info = {"L_main": [], "L_boundary": [], "L_gate": []}
+            recent_info = {key: [] for key in (["L_main", "L_grad", "L_rel", "L_residual"] if args.refiner == "sacgv2" else ["L_main", "L_boundary", "L_gate"])}
             current_lr = optimizer.param_groups[0].get("lr", -1)
             examples_per_sec = args.batch_size / max(duration, 1e-6) * args.log_freq
             time_sofar = (time.time() - start_time) / 3600
             time_left = (args.num_iter / step - 1.0) * time_sofar
             Log.info(
                 f"step={step} | loss={avg_loss:.4f} | L_main={avg_info.get('L_main', 0):.4f} | "
-                f"L_boundary={avg_info.get('L_boundary', 0):.4f} | L_gate={avg_info.get('L_gate', 0):.4f} | "
+                f"components={avg_info} | "
                 f"examples/s={examples_per_sec:.2f} | elapsed={time_sofar:.2f}h | left={time_left:.2f}h"
             )
             if train_writer is not None:
@@ -618,6 +644,8 @@ def main():
         tensorboard_process.terminate()
     if wandb_run is not None:
         wandb_run.finish()
+    if args.compare_after_train and args.refiner == "sacgv2":
+        raise ValueError("compare_inference does not yet support SACGv2")
     if args.compare_after_train:
         run_compare_inference(args, ckpt_dir)
 

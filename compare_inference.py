@@ -26,6 +26,7 @@ from dataset.experiment import save_manifest
 from dataset.sacg_data import add_dataset_args, resolve_dataset_args, build_dataset
 from promptda.promptda import PromptDA
 from promptda.sacg import PromptDASACG, PromptDASimpleRefiner
+from promptda.sacg_v2 import PromptDASACGv2
 from promptda.utils.logger import Log
 from training.metrics import aggregate_metrics, compute_depth_metrics_per_image
 from training.visualization import plot_sacg_comparison
@@ -46,7 +47,8 @@ def parse_args():
         default="legacy",
         choices=["legacy", "skip_concat_1x1", "hybrid_ca_shallow_concat"],
     )
-    p.add_argument("--refiner", choices=["sacg", "simple"], default="sacg")
+    p.add_argument("--refiner", choices=["sacg", "simple", "sacgv2"], default="sacg")
+    p.add_argument("--v2_config", help="Training run_config.json; defaults to the checkpoint directory")
     p.add_argument("--simple_hidden_channels", type=int, default=56)
     p.add_argument(
         "--baseline_ckpt",
@@ -161,7 +163,32 @@ def main():
         dpt_variant=args.dpt_variant,
     ).to(device).eval()
 
-    if args.refiner == "simple":
+    if args.refiner == "sacgv2":
+        if not args.sacg_ckpt:
+            raise ValueError("SACGv2 evaluation requires --sacg_ckpt")
+        if args.learnable_lidar or args.ablate_lidar or args.ablate_gate:
+            raise ValueError("Use SACGv2 training config for its architecture; SACG flags do not apply")
+        config_path = Path(args.v2_config) if args.v2_config else Path(args.sacg_ckpt).parent / "run_config.json"
+        with config_path.open() as f:
+            config = json.load(f)
+        if config.get("refiner") != "sacgv2":
+            raise ValueError(f"Not a SACGv2 training configuration: {config_path}")
+        if config.get("encoder") != args.encoder or config.get("dpt_variant") != args.dpt_variant:
+            raise ValueError("Encoder and DPT variant must match the SACGv2 training configuration")
+        keys = {"width": "v2_width", "norm": "v2_norm", "use_features": "v2_features",
+                "feature_projection": "v2_projection", "use_residual": "v2_residual_input",
+                "raw_sparse": "v2_raw_sparse", "multiscale": "v2_multiscale", "gated": "v2_gated",
+                "correction": "v2_correction", "correction_bound": "v2_correction_bound",
+                "residual_clip": "v2_residual_clip", "max_depth": "v2_max_depth"}
+        missing = [name for name in keys.values() if name not in config]
+        if missing:
+            raise ValueError(f"Missing SACGv2 architecture settings in {config_path}: {missing}")
+        sacg_model = PromptDASACGv2.from_pretrained(
+            encoder=args.encoder, promptda_ckpt=args.baseline_ckpt, dpt_variant=args.dpt_variant,
+            **{name: config[key] for name, key in keys.items()})
+        sacg_model.load_sacg_checkpoint(args.sacg_ckpt)
+        sacg_model = sacg_model.to(device).eval()
+    elif args.refiner == "simple":
         if args.learnable_lidar or args.ablate_lidar or args.ablate_gate:
             raise ValueError("SACG LiDAR/gate flags cannot be combined with --refiner simple")
         sacg_model = PromptDASimpleRefiner.from_pretrained(
@@ -221,7 +248,7 @@ def main():
                 save_visual(batch, baseline_depth, sacg_output, save_path)
                 saved_visuals += 1
 
-    method_name = "simple_refiner" if args.refiner == "simple" else "sacg"
+    method_name = {"simple": "simple_refiner", "sacg": "sacg", "sacgv2": "sacgv2"}[args.refiner]
     with open(Path(args.output_dir) / "per_frame_metrics.json", "w") as f:
         json.dump([{"identifier": identifier, "baseline": baseline_result,
                     method_name: candidate_result}
@@ -259,7 +286,7 @@ def main():
     }
 
     Log.info("=" * 88)
-    display_name = "SimpleRefiner" if args.refiner == "simple" else "SACG"
+    display_name = {"simple": "SimpleRefiner", "sacg": "SACG", "sacgv2": "SACGv2"}[args.refiner]
     Log.info(f"PromptDA Baseline vs {display_name}")
     Log.info("=" * 88)
     Log.info(f"{'Metric':<18} {'Baseline':<18} {display_name:<18} {'Improvement':<18}")
